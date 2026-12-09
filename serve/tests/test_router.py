@@ -359,6 +359,35 @@ class Routing(Base):
         self.assertEqual(len(self.get("/metrics?model=A")[1]["requests"]), 1)
         self.assertEqual(len(self.get("/metrics?model=B")[1]["requests"]), 2)
 
+    def test_auto_goes_to_the_loaded_model_with_no_swap(self):
+        self.assertEqual(self.chat("A")[0], 200)
+        del self.events[:]
+        for _ in range(3):
+            status, body = self.chat("auto")
+            self.assertEqual(status, 200, body)
+            self.assertIn("answer of A", body)
+        self.assertEqual(self.order(), [])                    # the loaded model answers; nothing starts or ends
+        self.assertEqual(self.router.swaps, 1)
+
+    def test_auto_follows_the_loaded_model_after_a_swap(self):
+        self.assertEqual(self.chat("A")[0], 200)
+        self.assertEqual(self.chat("B")[0], 200)
+        del self.events[:]
+        status, body = self.chat("auto")
+        self.assertEqual(status, 200, body)
+        self.assertIn("answer of B", body)
+        self.assertEqual(self.order(), [])
+
+    def test_auto_loads_the_first_model_when_none_is_loaded(self):
+        status, body = self.chat("auto")
+        self.assertEqual(status, 200, body)
+        self.assertIn("answer of A", body)
+        self.assertEqual(self.order(), [("start", "A")])
+
+    def test_auto_is_not_listed_as_a_model(self):
+        data = {m["id"]: m for m in self.get("/v1/models")[1]["data"]}
+        self.assertEqual(set(data), {"A", "B"})
+
 
 class Swap(Base):
     def test_a_swap_ends_one_engine_before_it_starts_the_next(self):
@@ -483,6 +512,23 @@ class Turns(Base):
         t = self.chat_later("A", out, "first")
         self.wait_until(lambda: self.engines["A"].generating == 1)
         return out, t
+
+    def test_auto_joins_the_batch_of_the_model_the_queue_turns_to(self):
+        out, t = self.run_with_a_running_request()
+        later = {}
+        tb = self.chat_later("B", later, "b1")
+        self.wait_until(lambda: self.queued() == ["B"])
+        ta = self.chat_later("auto", later, "auto")
+        self.wait_until(lambda: self.queued() == ["B", "B"])   # auto resolved to B, the head of the queue
+        self.engines["A"].release.set()
+        t.join(10)
+        tb.join(10)
+        ta.join(10)
+        self.assertEqual(out["first"][0], 200)
+        self.assertEqual(later["b1"][0], 200)
+        self.assertEqual(later["auto"][0], 200)
+        self.assertIn("answer of B", later["auto"][1])
+        self.assertEqual(self.order(), [("end", "A"), ("start", "B")])   # one swap carries both B requests
 
     def test_running_requests_finish_before_a_swap(self):
         out, t = self.run_with_a_running_request()
@@ -974,6 +1020,13 @@ class Names(unittest.TestCase):
                              self.service(tok, "qwen3.8-27b-vision", path=one)])
         with self.assertRaisesRegex(server.ModelError, "names two models"):
             server.check_models([self.service(tok, "same", path=one), self.service(tok, "same", path=one)])
+
+    def test_auto_is_a_reserved_name(self):
+        from serve import server
+        tok = ByteTokenizer()
+        with self.assertRaisesRegex(server.ModelError, "reserved"):
+            server.check_models([self.service(tok, "auto")])
+        server.check_models([self.service(tok, "A"), self.service(tok, "B")])
 
 
 if __name__ == "__main__":

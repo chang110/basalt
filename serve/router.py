@@ -26,6 +26,7 @@ from serve.service import Outcome, available_ram_mib
 from serve.startup import FAILED, READY, REGISTER_WAIT_S, STARTING
 
 WAITING, GRANTED, FAILED, LEFT = "waiting", "granted", "failed", "left"
+AUTO = "auto"               # the reserved name: the model the queue turns to, or the loaded one
 PARK_BUSY_WAIT_S = 3.0      # a model's last request may still be closing its books when its turn ends
 GUARD_BEAT_S = 2.0          # how often the RAM floor is checked while models are parked
 
@@ -164,9 +165,16 @@ class Router:
 
     def service_for(self, name) -> object | None:
         """The service answering to `name`: a listed name or a model file's name. A request that names no model goes to
-        the only one configured; with several configured it names nothing and the request is the caller's 404."""
+        the only one configured; with several configured it names nothing and the request is the caller's 404. The
+        reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one
+        when none do, and it loads the first configured model when none is loaded, so a client that follows the
+        session never causes a swap by naming a model."""
         if name is None:
             return None if self.multi else self.front
+        if name == AUTO:
+            with self.cv:
+                target = self.queue[0].svc if self.queue else (self.swap["svc"] if self.swap else self.current)
+            return target if target is not None else self.front
         if isinstance(name, str):
             for svc in self.services:
                 if name in svc.served_names():

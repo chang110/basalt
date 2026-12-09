@@ -36,7 +36,7 @@ Each entry is checked before anything loads, by the engine's own rules:
 | Value the model refuses (`max-context` past its maximum) | stops the start | stops the start |
 | Unknown name | stops the start | stops the start |
 
-`kv` takes each model's own values (`fp8` or `fp16` for DeepSeek); another value stops the start. Two aliases that are the same, or two entries sharing a cache
+`kv` takes each model's own values (`fp8` or `fp16` for DeepSeek); another value stops the start. Two aliases that are the same, an alias named `auto`, or two entries sharing a cache
 directory, stop the start too.
 
 What the settings alone can say (a malformed file, a missing model file, a taken port) is checked first and exits at once. The server then
@@ -50,6 +50,11 @@ reason, and the others serve. The server exits with status 2 only when no model 
 
 A request's `model` is the alias or the file's name on every API. Any other name is a 404, and so is no name at all while several
 models are configured. With one model configured, a request may leave `model` out or send it as null and that model answers.
+The reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one when none do,
+and it loads the first configured model when none is loaded. It is not listed in `/v1/models`. A client that follows the session
+rather than picking a model of its own (a memory or tool layer sharing the one GPU) names `auto` and never causes a swap by
+naming one.
+
 `/v1/models` shows `loaded`, `loading`, `unloaded` or `failed`. A checked model's row also names its context as `context_length`
 (beside `meta.n_ctx`) and the reasoning effort tiers its template takes as `reasoning.supported_efforts`, the two fields following
 OpenRouter's /models shape: the tiers run highest first and `none` (thinking off) last, so a client already parsing OpenRouter's
