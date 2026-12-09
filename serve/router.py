@@ -49,6 +49,7 @@ from serve.router_queue import (FAILED, GRANTED, LEFT, POOL_PREFIX_LIMIT, WAITIN
                                 RouterQueue, Turn)
 from serve.router_queue import POOL_PREFIX_CHARS, POOL_SESSION_LIMIT, load_failure, prefix_length  # noqa: F401
 
+AUTO = "auto"               # the reserved name: the model the queue turns to, or the loaded one
 PARK_BUSY_WAIT_S = 3.0      # a model's last request may still be closing its books when its turn ends
 GUARD_BEAT_S = 2.0          # how often the RAM floor is checked while models are parked
 
@@ -219,9 +220,16 @@ class Router(RouterQueue, RouterStatus):
             raise ServerStarting(self.starting_text())
 
     def service_for(self, name) -> object | None:
-        """A listed id first, then a file name. Only a single name may be omitted."""
+        """A listed id first, then a file name. Only a single name may be omitted. The reserved name `auto` goes to the
+        model the queue turns to: the head's model when requests wait, the loaded one when none do, and it loads the
+        first configured model when none is loaded, so a client that follows the session never causes a swap by naming
+        a model."""
         if name is None:
             return self.front if self.one_name else None
+        if name == AUTO:
+            with self.cv:
+                target = self.queue[0].svc if self.queue else (self.swap["svc"] if self.swap else self.current)
+            return target if target is not None else self.front
         if self.registry is not None:
             return self.registry.service_for(name)
         if isinstance(name, str):

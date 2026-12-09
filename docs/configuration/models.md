@@ -43,7 +43,7 @@ Each entry is checked before anything loads, by the engine's own rules:
 | Value the model refuses (`max-context` past its maximum) | stops the start | stops the start |
 | Unknown name | stops the start | stops the start |
 
-`kv` takes each model's own values (`fp8` or `fp16` for DeepSeek); another value stops the start with the model's accepted values named. Two aliases that are the same, or two entries sharing a cache
+`kv` takes each model's own values (`fp8` or `fp16` for DeepSeek); another value stops the start with the model's accepted values named. Two aliases that are the same, an alias named `auto`, or two entries sharing a cache
 directory, stop the start too.
 
 What the settings alone can say (a malformed file, a missing model file, a taken port) is checked first and exits at once. The server then
@@ -60,6 +60,10 @@ file name, even if that entry is still starting or failed its checks. If the nam
 give that pack its own alias. A pack's own name takes precedence over other file names once its checks finish; use explicit
 aliases for stable routing during startup. With several names, chat requests must name a model. With one name, a chat request
 may leave `model` out, send it as null or use a different nonblank name.
+The reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one when none do,
+and it loads the first configured model when none is loaded. It is not listed in `/v1/models`. A client that follows the session
+rather than picking a model of its own (a memory or tool layer sharing the one GPU) names `auto` and never causes a swap by
+naming one.
 `/v1/models` shows `starting`, `loaded`, `loading`, `unloaded` or `failed`. A checked model's row also names its context as `context_length`
 (beside `meta.n_ctx`) and the reasoning effort tiers its template takes as `reasoning.supported_efforts`, the two fields following
 OpenRouter's /models shape: the tiers run highest first and `none` (thinking off) last, so a client already parsing OpenRouter's
