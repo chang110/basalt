@@ -53,7 +53,7 @@ from serve.models import dialect_for  # noqa: E402
 from serve.handler import Server, serve  # noqa: E402
 from serve.security import (LOOPBACK_NAMES, allowed_hosts_of, api_key_from_file, api_key_of,  # noqa: E402
                             exposed_without_key, lan_addresses, origins_of, url_host)
-from serve.router import Router  # noqa: E402
+from serve.router import AUTO, Router  # noqa: E402
 from serve.startup import Registry, Shared  # noqa: E402
 from serve.service_sleep import meminfo_mib  # noqa: E402
 from serve.service import Service  # noqa: E402
@@ -543,14 +543,16 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
 
 
 def check_models(services: list[Service], pools: dict[Service, list[Service]] | None = None) -> None:
-    """Refuse aliases that answer for two entries, and one conversation folder shared by two: each model's chats keep
-    their own budget. The model file's name is a request route too (docs/configuration/models.md), not an identity:
+    """Refuse aliases that answer for two entries, the reserved name `auto`, and one conversation folder shared by two:
+    each model's chats keep their own budget. The model file's name is a request route too (docs/configuration/models.md), not an identity:
     several profiles of one file each have their own alias, so only the alias is checked here. ModelError names the
     last of the models given, the one that clashes with those before it."""
     pools = pools or {}
     seen: dict[str, Service] = {}
     folders: dict[str, str] = {}
     for svc in services:
+        if svc.model == AUTO:
+            raise ModelError(f"--config: {svc.model!r} is reserved for the loaded model; give this one its own alias")
         if seen.setdefault(svc.model, svc) is not svc:
             raise ModelError(f"--config: {svc.model!r} names two models: give each its own alias")
         for replica in pools.get(svc, [svc]):

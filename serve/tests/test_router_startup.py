@@ -200,5 +200,13 @@ class Names(unittest.TestCase):
             server.check_models([self.service(tok, "same", path=one), self.service(tok, "same", path=one)])
 
 
+    def test_auto_is_a_reserved_name(self):
+        from serve import server
+        tok = ByteTokenizer()
+        with self.assertRaisesRegex(server.ModelError, "reserved"):
+            server.check_models([self.service(tok, "auto")])
+        server.check_models([self.service(tok, "A"), self.service(tok, "B")])
+
+
 if __name__ == "__main__":
     unittest.main()
