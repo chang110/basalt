@@ -73,6 +73,9 @@ struct CommonOptions {
     std::string ple_io = model::flag_default::ple_io;
     int64_t engram_cache_rows = model::flag_default::ple_row_cache;
     bool ple_io_given = false;        ///< Explicit --ple-io suppresses automatic selection.
+    /// --ple-lock-mib N: with --ple-io ram, the MiB of the table held in RAM from its start (-1: the whole table;
+    /// 0: no lock); the rest stays a file mapping the OS may page out
+    int ple_lock_mib = model::flag_default::ple_lock_mib;
     int diag_rows = model::flag_default::diag_rows;
     /// --diag-gpu-cut N: diagnostic, a two-card split's second card from layer N on, whatever the shares give (0: off)
     int diag_gpu_cut = model::flag_default::diag_gpu_cut;
