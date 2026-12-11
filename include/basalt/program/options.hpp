@@ -61,6 +61,9 @@ struct CommonOptions {
     /// --ple-io direct|ram: how the n-gram table is read (direct = unbuffered SSD reads, ram = memory-mapped in RAM),
     /// for the models with an n-gram table
     std::string ple_io = "direct";
+    /// --ple-lock-mib N: with --ple-io ram, the MiB of the table held in RAM from its start (-1: the whole table;
+    /// 0: no lock); the rest stays a file mapping the OS may page out
+    int ple_lock_mib = -1;
     int diag_rows = 0;
     /// --diag-gpu-cut N: diagnostic, a two-card split's second card from layer N on, whatever the shares give (0: off)
     int diag_gpu_cut = 0;
