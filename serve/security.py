@@ -204,7 +204,7 @@ def frame_ancestors(trusted_origins=()) -> str:
     """The CSP that lets only this server's own origin, pages on this PC and the trusted origins frame a page of it;
     any other site's page is refused, so its visitor cannot be made to click the page's controls (clickjacking)."""
     local = [f"{scheme}://{name}:*" for scheme in ("http", "https") for name in ("localhost", "127.0.0.1")]
-    return "frame-ancestors " + " ".join(["'self'", *local, *(o.strip().rstrip("/") for o in trusted_origins)])
+    return "frame-ancestors " + " ".join(["'self'", *local, "dsh-app:", *(o.strip().rstrip("/") for o in trusted_origins)])
 
 
 def page_origin(origin, host, names, port) -> bool:
