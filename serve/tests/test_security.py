@@ -415,9 +415,30 @@ class OverHttp(unittest.TestCase):
                 policy = [d.split() for d in r.getheader("Content-Security-Policy", "").split(";")]
                 ancestors = next((d[1:] for d in policy if d[:1] == ["frame-ancestors"]), None)
                 self.assertIsNotNone(ancestors, "no frame-ancestors")
-                self.assertEqual(sorted(ancestors), sorted(["'self'", "http://localhost:*", "http://127.0.0.1:*",
+                self.assertEqual(sorted(ancestors), sorted(["'self'", "dsh-app:", "http://localhost:*", "http://127.0.0.1:*",
                                                             "https://localhost:*", "https://127.0.0.1:*",
                                                             "https://host.example.com"]))
+
+    def test_dsh_desktop_app_may_frame_the_console(self):
+        # DSH desktop windows have the dsh-app: scheme origin, so the CSP must name it beside the existing sources
+        self.start(trusted_origins=["https://host.example.com"])
+        for path in ("/", "/api-monitor", "/docs", "/redoc"):
+            with self.subTest(path=path):
+                c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+                try:
+                    c.request("GET", path)
+                    r = c.getresponse()
+                    r.read()
+                finally:
+                    c.close()
+                self.assertEqual(r.status, 200)
+                policy = [d.split() for d in r.getheader("Content-Security-Policy", "").split(";")]
+                ancestors = next((d[1:] for d in policy if d[:1] == ["frame-ancestors"]), None)
+                self.assertIsNotNone(ancestors, "no frame-ancestors")
+                self.assertIn("dsh-app:", ancestors)
+                for origin in ("'self'", "http://localhost:*", "http://127.0.0.1:*", "https://localhost:*",
+                               "https://127.0.0.1:*", "https://host.example.com"):
+                    self.assertIn(origin, ancestors)
 
     def test_cors_rejects_control_chars_in_requested_headers(self):
         self.start(cors_origins=["https://chat.example.com"])
