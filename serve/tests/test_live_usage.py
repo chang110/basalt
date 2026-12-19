@@ -445,7 +445,8 @@ class WebApp(unittest.TestCase):
                     code, _, body = self.get(path)
                     self.assertEqual(code, 200)
                     models = json.loads(body)["data"]
-                    self.assertEqual(len(models), 1)
+                    self.assertEqual(len(models), 2)                # the model, and the reserved `auto` row beside it
+                    self.assertEqual(models[1]["id"], "auto")
                     model = models[0]
                     self.assertEqual(model["id"], svc.model)
                     self.assertEqual(model["status"]["value"], "loaded")

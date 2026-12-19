@@ -89,7 +89,9 @@ class TwoAtOnce(CoResident):
         self.assertEqual(self.ends(), [])
         self.assertEqual(self.loaded(), ["A", "B"])
         rows = {m["id"]: m["status"]["value"] for m in self.get("/v1/models")[1]["data"]}
-        self.assertEqual(rows, {"A": "loaded", "B": "loaded", "C": "unloaded"})
+        self.assertEqual({k: v for k, v in rows.items() if k != "auto"},
+                         {"A": "loaded", "B": "loaded", "C": "unloaded"})
+        self.assertEqual(rows["auto"], "loaded")            # the row of the loaded model auto reaches
         self.assertEqual(self.get("/health")[1]["loaded_models"], ["A", "B"])
         self.assertEqual(self.get("/v1/status")[1]["loaded_models"], ["A", "B"])
         self.assertEqual(self.get("/metrics")[1]["loaded_models"], ["A", "B"])

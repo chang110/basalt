@@ -310,6 +310,20 @@ class Router(RouterStatus):
                 model["queued"] = sum(t.holds for t in self.queue if t.svc is svc)
         return model
 
+    def listing(self) -> list[dict]:
+        """What /v1/models lists: the configured models, plus a row for `auto` — the one a request naming it reaches
+        — so a client that selects `auto` reads the same reasoning tiers, context and kv formats as that model."""
+        rows = self.models()
+        try:
+            target = self.service_for(AUTO)
+        except ServerStarting:
+            return rows
+        if target is None:
+            return rows
+        row = self._row(target)
+        row["id"] = AUTO
+        return [*rows, row]
+
     def starting_frame(self) -> dict:
         """What the page shows before any model is registered: the configured models and how far their checks are."""
         return {"live": {"state": "starting"}, "engine": {}, "history": {}, "requests": [], "slots": [],
