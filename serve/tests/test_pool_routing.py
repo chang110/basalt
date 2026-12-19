@@ -97,7 +97,7 @@ class PoolRouting(Base):
         self.wait_until(lambda: self.engines["A replica"].generating == 1)
         status, models, _ = self.get("/v1/models")
         self.assertEqual(status, 200)
-        self.assertEqual([row["id"] for row in models["data"]], ["A", "B"])
+        self.assertEqual([row["id"] for row in models["data"]], ["A", "B", "auto"])
         status, metrics, _ = self.get("/metrics?model=A")
         self.assertEqual(status, 200)
         self.assertEqual([r["gpu"] for r in metrics["replicas"]], [0, 1])

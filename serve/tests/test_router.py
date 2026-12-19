@@ -256,9 +256,10 @@ class Routing(Base):
         self.assertIn("answer of A", body)
         self.assertEqual(self.order(), [("start", "A")])
 
-    def test_auto_is_not_listed_as_a_model(self):
+    def test_auto_is_listed_with_the_facts_of_the_model_it_reaches(self):
         data = {m["id"]: m for m in self.get("/v1/models")[1]["data"]}
-        self.assertEqual(set(data), {"A", "B"})
+        self.assertEqual(set(data), {"A", "B", "auto"})
+        self.assertIn("reasoning", data["auto"])
 
 
 class Swap(Base):
@@ -724,7 +725,20 @@ class ThirdModel(Base):
             status, body = self.chat(name)
             self.assertEqual(status, 200, body)
             self.assertIn(f"answer of {name}", body)
-        self.assertEqual(len(self.get("/v1/models")[1]["data"]), 3)
+        self.assertEqual({row["id"] for row in self.get("/v1/models")[1]["data"]}, {"A", "B", "C", "auto"})
+
+
+class AutoListing(unittest.TestCase):
+    def test_the_auto_row_mirrors_the_model_a_request_reaches(self):
+        tok = ByteTokenizer()
+        template = ChatTemplate.from_file(TEMPLATE)
+        head = Service(MockEngine(tok, "Hello.", max_context=4096), tok, template, model_name="H")
+        tail = Service(MockEngine(tok, "Hello.", max_context=8192), tok, template, model_name="T")
+        router = Router([head, tail])
+        rows = {row["id"]: row for row in router.listing()}
+        self.assertEqual(sorted(rows), ["H", "T", "auto"])
+        self.assertEqual(rows["auto"]["context_length"], 4096)      # auto goes to the head, the first configured model
+        self.assertEqual(rows["auto"]["reasoning"], rows["H"]["reasoning"])
 
 
 class OneModel(unittest.TestCase):

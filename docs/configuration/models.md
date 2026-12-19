@@ -58,7 +58,9 @@ reason, and the others serve. The server exits with status 2 only when no model 
 A request's `model` is the alias or the file's name on every API. Any other name is a 404, and so is no name at all while several
 models are configured. With one model configured, a request may leave `model` out or send it as null and that model answers.
 The reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one when none do,
-and it loads the first configured model when none is loaded. It is not listed in `/v1/models`. A client that follows the session
+and it loads the first configured model when none is loaded. `/v1/models` lists it as a row of its own (its `id` is `auto`)
+carrying the reasoning tiers, context and `kv` formats of the model it resolves to, so a client that selects `auto` can read
+what the model takes. A client that follows the session
 rather than picking a model of its own (a memory or tool layer sharing the one GPU) names `auto` and never causes a swap by
 naming one.
 
