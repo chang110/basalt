@@ -115,6 +115,18 @@ class Surface(unittest.TestCase):
             self.assertEqual(one["id"], row["id"])
             self.assertEqual(one["object"], "model")
 
+    def test_the_listing_carries_an_auto_row_of_the_model_it_reaches(self):
+        status, listing = self.get("/v1/models")
+        self.assertEqual(status, 200)
+        rows = {row["id"]: row for row in listing["data"]}
+        self.assertEqual(sorted(rows), ["auto", "basalt"])
+        auto, model = rows["auto"], rows["basalt"]
+        self.assertEqual(auto["reasoning"], model["reasoning"])
+        self.assertEqual(auto["context_length"], model["context_length"])
+        status, one = self.get("/v1/models/auto")
+        self.assertEqual(status, 200)
+        self.assertEqual(one["id"], "auto")
+
     def test_an_unknown_model_retrieve_is_openais_not_found(self):
         status, body = self.get("/v1/models/not-a-model")
         self.assertEqual(status, 404)

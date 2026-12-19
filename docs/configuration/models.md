@@ -61,7 +61,9 @@ give that pack its own alias. A pack's own name takes precedence over other file
 aliases for stable routing during startup. With several names, chat requests must name a model. With one name, a chat request
 may leave `model` out, send it as null or use a different nonblank name.
 The reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one when none do,
-and it loads the first configured model when none is loaded. It is not listed in `/v1/models`. A client that follows the session
+and it loads the first configured model when none is loaded. `/v1/models` lists it as a row of its own (its `id` is `auto`)
+carrying the reasoning tiers, context and `kv` formats of the model it resolves to, so a client that selects `auto` can read
+what the model takes. A client that follows the session
 rather than picking a model of its own (a memory or tool layer sharing the one GPU) names `auto` and never causes a swap by
 naming one.
 `/v1/models` shows `starting`, `loaded`, `loading`, `unloaded` or `failed`. A checked model's row also names its context as `context_length`
