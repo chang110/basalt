@@ -38,7 +38,7 @@ from serve.live import LiveRequests
 from serve.parking import ModelCache
 from serve.pool_load import load_replicas_parallel, parallel_loads_admitted
 from serve.prometheus import Peaks, note_peaks
-from serve.router_status import RouterStatus
+from serve.router_status import AUTO, RouterStatus
 from serve.service_core import Outcome
 from serve.session_dates import SessionDates
 from serve.service_sleep import available_ram_mib
@@ -46,10 +46,7 @@ from serve.startup import READY, REGISTER_WAIT_S, STARTING
 from serve.util.console import tagged
 
 from serve.router_queue import (FAILED, GRANTED, LEFT, POOL_PREFIX_LIMIT, WAITING,
-                                RouterQueue, Turn)
 from serve.router_queue import POOL_PREFIX_CHARS, POOL_SESSION_LIMIT, load_failure, prefix_length  # noqa: F401
-
-AUTO = "auto"               # the reserved name: the model the queue turns to, or the loaded one
 PARK_BUSY_WAIT_S = 3.0      # a model's last request may still be closing its books when its turn ends
 GUARD_BEAT_S = 2.0          # how often the RAM floor is checked while models are parked
 
@@ -271,14 +268,6 @@ class Router(RouterQueue, RouterStatus):
                 model["running"] = self.busy[svc]
                 model["queued"] = sum(t.holds for t in self.queue if t.svc is svc)
         return model
-
-    def listing(self) -> list[dict]:
-        """The configured models, plus a row for `auto`: the model a request naming it reaches."""
-        try:
-            target = self.service_for(AUTO)
-        except ServerStarting:
-            target = None
-        return self.models() + ([{**self._row(target), "id": AUTO}] if target is not None else [])
 
     def starting_frame(self) -> dict:
         """What the page shows before any model is registered: the configured models and how far their checks are."""

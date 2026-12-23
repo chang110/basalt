@@ -65,28 +65,6 @@ MODEL_PATHS = frozenset({
     "/tokenize", "/detokenize", "/apply-template", "/api/v1/generate", "/api/extra/generate/stream",
     "/api/extra/tokencount",
 })
-# Routes that mutate server/model state: require JSON + same-origin (or trusted origin) before reading any body
-OWN_PAGE_ROUTES = {
-    "/api/monitor/clear": "the request monitor can be cleared",
-    "/sleep": "the model can be put to sleep or woken",
-    "/wake": "the model can be put to sleep or woken",
-    "/pause": "the server can be paused and resumed",
-    "/unload": "the model can be loaded or unloaded",
-    "/load": "the model can be loaded or unloaded",
-    "/v1/load": "the model can be loaded or unloaded",
-    "/v1/unload": "the model can be loaded or unloaded",
-    "/models/load": "the model can be loaded or unloaded",
-    "/models/unload": "the model can be loaded or unloaded",
-    "/api/pricing": "pricing can be changed",
-    "/api/totals-reset": "totals can be reset",
-    "/v1/vram": "the VRAM reserve can be changed",
-    "/v1/trace": "a trace dump can be written",
-    "/v1/cache/clear": "the conversation cache can be emptied",
-    "/api/salty/propose": "a config change can be proposed",
-    "/api/salty/save": "the config can be changed",
-    **CONFIG_ROUTES,
-    **PRIVATE_PAGE_ROUTES,
-}
 _CORS_HEADER_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z, ]+")
 TURN_POLL_S = 0.5                           # how soon a request waiting for its turn notices its client left
 # The longest a connection may stay silent before its handler thread gives it up. Without one, a client whose
