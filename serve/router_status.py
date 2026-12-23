@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import time
 
+from serve.engine.errors import ServerStarting
 from serve.service_core import REQUESTS_SHOWN
 from serve.service_status import pool_kv
 
 LIVE_ORDER = ("generating", "reading", "loading", "idle", "asleep", "unloaded")   # a pool shows its busiest replica
+AUTO = "auto"               # the reserved name: the model the queue turns to, or the loaded one
 
 
 class RouterStatus:
@@ -28,6 +30,14 @@ class RouterStatus:
     @staticmethod
     def _rows_at(rows, offset):
         return [{**row, "id": offset + row["id"]} for row in rows]
+
+    def listing(self) -> list[dict]:
+        """The configured models, plus a row for `auto`: the model a request naming it reaches."""
+        try:
+            target = self.service_for(AUTO)
+        except ServerStarting:
+            target = None
+        return self.models() + ([{**self._row(target), "id": AUTO}] if target is not None else [])
 
     def slot_rows(self, svc):
         if svc not in self.pools:
