@@ -422,12 +422,14 @@ class WebApp(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("text/html", ctype)
         web = ROOT / "serve" / "web"
-        for name in ("app.js", "favicon.svg", "favicon-32.png", "apple-touch-icon.png", "app.css", "rtl.css"):
+        for name in ("app.js", "favicon.svg", "favicon-32.png", "apple-touch-icon.png", "app.css", "models.css", "rtl.css"):
             with self.subTest(name=name):   # relative (works behind a path-prefixed proxy), versioned by content hash
                 v = hashlib.sha256((web / name).read_bytes()).hexdigest()[:10]
                 self.assertIn(b'"web/' + name.encode() + b'?v=' + v.encode() + b'"', body)
-        self.assertLess(body.index(b'"web/app.css?v='), body.index(b'"web/rtl.css?v='))
-        for path, want in (("/web/app.js", "javascript"), ("/web/app.css", "text/css"), ("/web/rtl.css", "text/css"),
+        self.assertLess(body.index(b'"web/app.css?v='), body.index(b'"web/models.css?v='))
+        self.assertLess(body.index(b'"web/models.css?v='), body.index(b'"web/rtl.css?v='))
+        for path, want in (("/web/app.js", "javascript"), ("/web/app.css", "text/css"), ("/web/models.css", "text/css"),
+                           ("/web/rtl.css", "text/css"),
                            ("/web/mark.svg", "image/svg+xml"),
                            ("/web/favicon.svg", "image/svg+xml"), ("/web/favicon-32.png", "image/png"),
                            ("/web/apple-touch-icon.png", "image/png"), ("/web/salty-cards.webp", "image/webp"),
