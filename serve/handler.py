@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from serve.adapted import base_of, on_replica
 from serve.api.logs import stream_logs
 from serve.api.responses import error_body as responses_error_body
-from serve import ROOT, upgrade
+from serve import ROOT
 from serve.api.documents import sources as document_sources
 from serve.engine.errors import (ClientGone, EngineDied, EngineError, EngineStarting, EngineStuck, GpuBusy, ModelBusy,
                                  ModelUnavailable, QueueFull, QueueTimeout, ServerPaused, ServerStarting)
@@ -473,8 +473,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 if rid is not None and data is None:
                     return self._json(404, {"error": {"message": "request not found"}})
                 return self._json(200, data)
-            if path == "/api/upgrade":
-                return self._upgrade()
+            if path in ("/api/upgrade", "/api/model-catalog", "/api/model-catalog/downloads"):
+                return self._private_get(path)
             if path == "/metrics":
                 if self._authorized():
                     qs = parse_qs(urlsplit(self.path).query)
@@ -503,12 +503,6 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                         self._json(404, {"error": {"message": "model not found"}})
                     else:
                         self._json(200, router.metrics(shown, combined=name is None))
-            elif path == "/api/model-catalog/downloads":
-                if self._authorized():
-                    self._downloads()
-            elif path == "/api/model-catalog":
-                if self._authorized():
-                    self._catalog()
             elif path in ("/api/docs/search", "/api/docs/read", "/api/salty/config"):
                 if self._authorized():
                     self._salty(path)
@@ -576,16 +570,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                         "/api/upgrade/cancel") and not self._control_body():
                 return
             if path in ("/api/upgrade/download", "/api/upgrade/cancel"):
-                manager = getattr(shared, "upgrade", None)
-                if manager is None:
-                    return self._json(409, {"error": {"message": "upgrades are unavailable"}})
-                if path == "/api/upgrade/cancel":
-                    cancelled = manager.cancel()
-                    return self._json(200 if cancelled else 409, {"cancelled": cancelled, **manager.snapshot()})
-                try:
-                    return self._json(200, manager.start())
-                except upgrade.UpgradeError as e:
-                    return self._json(e.status, {"error": {"message": str(e)}})
+                return self._upgrade_control(path)
             if path == "/api/monitor/clear":
                 return self._json(200, clear_monitor(router.services))
             if path == "/unload":                            # unload between requests
@@ -688,16 +673,8 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     build = router.build()
                     self._json(200, {"status": result, **target.v1_status(), "engine": build["version"] if build else None})
                     return
-                if path == "/api/model-catalog/download":
-                    return self._catalog_download(req)
-                if path == "/api/model-catalog/dir":
-                    return self._catalog_dir(req)
-                if path == "/api/model-catalog/download/cancel":
-                    return self._catalog_cancel(req)
-                if path == "/api/model-catalog/download/pause":
-                    return self._catalog_pause(req)
-                if path == "/api/model-catalog/download/resume":
-                    return self._catalog_resume(req)
+                if path.startswith("/api/model-catalog/") and self._catalog_post(path, req):
+                    return
                 if path == "/api/pricing":
                     shown = router.shown()
                     updates: dict[str, float | None] = {}
