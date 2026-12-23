@@ -32,7 +32,7 @@ from serve.service import Service
 from serve.util.ui_state import UIState, stream_state
 from serve.handler_body import BadBody, body_reading
 from serve.handler_chat import ChatRoutes
-from serve.handler_pages import CONFIG_ROUTES, CONTROL_BODY_MAX, page_routes
+from serve.handler_pages import CONFIG_ROUTES, CONTROL_BODY_MAX, PRIVATE_PAGE_ROUTES, page_routes
 from serve.handler_raw import RawRoutes
 from serve.api.openapi import docs_page, spec as openapi_spec
 
@@ -84,13 +84,7 @@ OWN_PAGE_ROUTES = {
     "/api/salty/propose": "a config change can be proposed",
     "/api/salty/save": "the config can be changed",
     **CONFIG_ROUTES,
-    "/api/upgrade/download": "the server can be updated from a release",
-    "/api/upgrade/cancel": "a release download can be cancelled",
-    "/api/model-catalog/download": "a pack can be downloaded",
-    "/api/model-catalog/download/pause": "a download can be paused",
-    "/api/model-catalog/download/resume": "a paused download can be resumed",
-    "/api/model-catalog/download/cancel": "a download can be cancelled",
-    "/api/model-catalog/dir": "the model folder can be changed",
+    **PRIVATE_PAGE_ROUTES,
 }
 _CORS_HEADER_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z, ]+")
 TURN_POLL_S = 0.5                           # how soon a request waiting for its turn notices its client left
@@ -470,8 +464,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                 if rid is not None and data is None:
                     return self._json(404, {"error": {"message": "request not found"}})
                 return self._json(200, data)
-            if path in ("/api/upgrade", "/api/model-catalog", "/api/model-catalog/downloads"):
-                return self._private_get(path)
+            if path in ("/api/upgrade", "/api/model-catalog", "/api/model-catalog/downloads"): return self._private_get(path)
             if path == "/metrics":
                 if self._authorized():
                     qs = parse_qs(urlsplit(self.path).query)
@@ -608,11 +601,9 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
             own_what = OWN_PAGE_ROUTES.get(path)
             if own_what is not None and not self._own_page(own_what):
                 return
-            if path in ("/unload", "/load", "/api/monitor/clear", "/api/upgrade/download",
-                        "/api/upgrade/cancel") and not self._control_body():
+            if path in ("/unload", "/load", "/api/monitor/clear", "/api/upgrade/download", "/api/upgrade/cancel") and not self._control_body():
                 return
-            if path in ("/api/upgrade/download", "/api/upgrade/cancel"):
-                return self._upgrade_control(path)
+            if path in ("/api/upgrade/download", "/api/upgrade/cancel"): return self._upgrade_control(path)
             if path == "/api/monitor/clear":
                 return self._json(200, clear_monitor(router.services))
             if path == "/unload":                            # unload between requests
@@ -714,8 +705,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     build = router.build()
                     self._json(200, {"status": result, **target.v1_status(), "engine": build["version"] if build else None})
                     return
-                if path.startswith("/api/model-catalog/") and self._catalog_post(path, req):
-                    return
+                if path.startswith("/api/model-catalog/") and self._catalog_post(path, req): return
                 if path == "/api/pricing":
                     shown = router.shown()
                     updates: dict[str, float | None] = {}
