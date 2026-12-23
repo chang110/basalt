@@ -624,8 +624,7 @@ def main() -> int:
     shared.image_sources = image_sources
     shared.settings_view = settings_view(a.config, sys.argv[1:])
     shared.build = engine_build_of(engine_bin) if engine_bin else None   # the console shows it before any model loads
-    # the console updates this install from a GitHub release: the check, the download and the swap live in
-    # serve/upgrade.py; this process only ends into exec_self() once the new files are in place
+    # the console updates this install from a GitHub release: check, download and swap live in serve/upgrade.py
     restart_into = False
     shared.upgrade = upgrade.Manager(ROOT, engine_bin=None if a.mock_engine else engine_bin)
     if a.config:

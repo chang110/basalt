@@ -259,15 +259,12 @@ class Router(RouterStatus):
 
     def service_for(self, name) -> object | None:
         """The service answering to `name`: a listed name or a model file's name. A request that names no model goes to
-        the only one configured; with several configured it names nothing and the request is the caller's 404. The
-        reserved name `auto` goes to the model the queue turns to: the head's model when requests wait, the loaded one
-        when none do, and it loads the first configured model when none is loaded, so a client that follows the
-        session never causes a swap by naming a model."""
+        the only one configured; with several it names nothing and is a 404. `auto`: the model the queue turns to."""
         if name is None:
             return self.front if self.one_name else None
         if name == AUTO:
             with self.cv:
-                target = self.queue[0].svc if self.queue else (self.swap["svc"] if self.swap else self.current)
+                target = self.queue[0].svc if self.queue else self.swap["svc"] if self.swap else self.current
             return target if target is not None else self.front
         if isinstance(name, str):
             for svc in [*self.services, *self.adapted]:
@@ -311,18 +308,12 @@ class Router(RouterStatus):
         return model
 
     def listing(self) -> list[dict]:
-        """What /v1/models lists: the configured models, plus a row for `auto` — the one a request naming it reaches
-        — so a client that selects `auto` reads the same reasoning tiers, context and kv formats as that model."""
-        rows = self.models()
+        """The configured models, plus a row for `auto`: the model a request naming it reaches."""
         try:
             target = self.service_for(AUTO)
         except ServerStarting:
-            return rows
-        if target is None:
-            return rows
-        row = self._row(target)
-        row["id"] = AUTO
-        return [*rows, row]
+            target = None
+        return self.models() + ([{**self._row(target), "id": AUTO}] if target is not None else [])
 
     def starting_frame(self) -> dict:
         """What the page shows before any model is registered: the configured models and how far their checks are."""
