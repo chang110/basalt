@@ -8,8 +8,8 @@ import types
 import unittest
 
 from serve.api.logs import stream_logs
-from serve.util.logbuf import LogBuffer
-from serve.util.ui_state import UIState, stream_state
+from serve.util.logbuf import MAX_CLIENTS as MAX_LOG_CLIENTS, LogBuffer
+from serve.util.ui_state import MAX_CLIENTS as MAX_UI_CLIENTS, UIState, stream_state
 
 
 class BrokenConn:
@@ -92,7 +92,7 @@ class FakeRouter:
         return self._metrics_fn(svc, include_slots=include_slots)
 
 
-def assert_all_slots_available(tc, sem, limit=8):
+def assert_all_slots_available(tc, sem, limit):
     acquired = 0
     try:
         for _ in range(limit):
@@ -113,7 +113,7 @@ class LogStreamSemaphore(unittest.TestCase):
             stream_logs(handler, logs)
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [])
-        assert_all_slots_available(self, logs.clients)
+        assert_all_slots_available(self, logs.clients, MAX_LOG_CLIENTS)
 
     def test_releases_slot_when_finally_settimeout_raises_oserror(self):
         logs = LogBuffer()
@@ -123,7 +123,7 @@ class LogStreamSemaphore(unittest.TestCase):
             stream_logs(handler, logs)
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [5, 12.0])
-        assert_all_slots_available(self, logs.clients)
+        assert_all_slots_available(self, logs.clients, MAX_LOG_CLIENTS)
 
     def test_restores_none_timeout_when_original_socket_was_blocking(self):
         logs = LogBuffer()
@@ -131,7 +131,7 @@ class LogStreamSemaphore(unittest.TestCase):
         handler = FakeHandler("/api/logs/stream", conn, BrokenWriter(fail_write=True))
         stream_logs(handler, logs)
         self.assertEqual(conn.set_calls, [5, None])
-        assert_all_slots_available(self, logs.clients)
+        assert_all_slots_available(self, logs.clients, MAX_LOG_CLIENTS)
 
 
 class StateStreamSemaphore(unittest.TestCase):
@@ -145,7 +145,7 @@ class StateStreamSemaphore(unittest.TestCase):
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [])
             self.assertIsNone(state.worker)
-        assert_all_slots_available(self, state.clients)
+        assert_all_slots_available(self, state.clients, MAX_UI_CLIENTS)
 
     def test_releases_slot_when_finally_settimeout_raises_oserror(self):
         state = UIState(FakeRouter())
@@ -156,7 +156,7 @@ class StateStreamSemaphore(unittest.TestCase):
             stream_state(handler, state)
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [5, 15.0])
-        assert_all_slots_available(self, state.clients)
+        assert_all_slots_available(self, state.clients, MAX_UI_CLIENTS)
 
     def test_restores_none_timeout_when_original_socket_was_blocking(self):
         state = UIState(FakeRouter())
@@ -165,7 +165,7 @@ class StateStreamSemaphore(unittest.TestCase):
         handler = FakeHandler("/api/state/stream", conn, BrokenWriter(fail_write=True))
         stream_state(handler, state)
         self.assertEqual(conn.set_calls, [5, None])
-        assert_all_slots_available(self, state.clients)
+        assert_all_slots_available(self, state.clients, MAX_UI_CLIENTS)
 
 
 class UIStateWorkerResilience(unittest.TestCase):

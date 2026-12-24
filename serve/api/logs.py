@@ -3,6 +3,8 @@ import json
 import time
 from urllib.parse import parse_qs, urlsplit
 
+from serve.util.logbuf import MAX_CLIENTS
+
 
 def stream_logs(handler, logs):
     query = parse_qs(urlsplit(handler.path).query, keep_blank_values=True)
@@ -15,7 +17,7 @@ def stream_logs(handler, logs):
         handler._json(400, {"error": {"message": "after must be non-negative; limit must be 1..500"}})
         return
     if not logs.clients.acquire(blocking=False):
-        handler._json(503, {"error": {"message": "Too many log streams (maximum 8)"}})
+        handler._json(503, {"error": {"message": f"Too many log streams (maximum {MAX_CLIENTS})"}})
         return
     got_timeout = False
     try:
