@@ -12,6 +12,7 @@ from serve.util import console
 from serve.util.loglevel import ERR, WARN, LevelReader
 
 CAPACITY = 2000
+MAX_CLIENTS = 64
 MAX_LINE = 2000
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
 SERVER_PREFIX = "[server] "
@@ -25,7 +26,7 @@ class LogBuffer:
         self.lines: collections.deque = collections.deque(maxlen=capacity)
         self.last = 0
         self.instance_id = uuid.uuid4().hex
-        self.clients = threading.BoundedSemaphore(8)
+        self.clients = threading.BoundedSemaphore(MAX_CLIENTS)
         self.readers: dict[str, LevelReader] = {}      # per source: a traceback spans lines
 
     def add(self, src: str, text: str) -> None:
