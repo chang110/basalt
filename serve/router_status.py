@@ -45,6 +45,13 @@ class RouterStatus:
             target = self.queue[0].svc if self.queue else self.swap["svc"] if self.swap else self.current
         return target if target is not None else self.front
 
+    def mark_loaded(self, svc):
+        """A model loaded outside the queue - the page's Load button - joins the loaded set, so `auto` reaches it
+        instead of falling back to the first configured model."""
+        with self.cv:
+            self.active[svc] = None
+            self.active.move_to_end(svc)
+
     def slot_rows(self, svc):
         if svc not in self.pools:
             return svc.slot_table()[0] if svc.loaded() else []
