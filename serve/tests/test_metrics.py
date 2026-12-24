@@ -15,7 +15,8 @@ from pathlib import Path
 
 from serve.util import telemetry
 from serve.frontend import ChatTemplate
-from serve.util.logbuf import LogBuffer
+from serve.util.logbuf import MAX_CLIENTS as MAX_LOG_CLIENTS, LogBuffer
+from serve.util.ui_state import MAX_CLIENTS as MAX_UI_CLIENTS
 from serve.engine.mock import MockEngine
 from serve.engine.process import ProcessEngine
 from serve.handler import serve
@@ -280,12 +281,15 @@ class Http(unittest.TestCase):
         self.assertEqual(self.call("/api/state/stream")[0], 401)
         state = self.httpd.ui_state
         self.assertIsNone(state.worker)
-        for _ in range(8):
-            self.assertTrue(state.clients.acquire(blocking=False))
+        acquired = 0
+        while state.clients.acquire(blocking=False):
+            acquired += 1
+            self.assertLessEqual(acquired, 1000)
         try:
+            self.assertGreaterEqual(acquired, MAX_UI_CLIENTS)
             self.assertEqual(self.call("/api/state/stream", headers={"Authorization": "Bearer secret"})[0], 503)
         finally:
-            for _ in range(8):
+            for _ in range(acquired):
                 state.clients.release()
         req = urllib.request.Request(self.base + "/api/state/stream", headers={"Authorization": "Bearer secret"})
         with urllib.request.urlopen(req, timeout=3) as r:
@@ -350,9 +354,9 @@ class Http(unittest.TestCase):
             self.log_event(r)
             self.httpd.log_stop.set()
             self.assertEqual(r.read(), b"")
-        for _ in range(8):
+        for _ in range(MAX_LOG_CLIENTS):
             self.assertTrue(self.svc.logs.clients.acquire(blocking=False))
-        for _ in range(8):
+        for _ in range(MAX_LOG_CLIENTS):
             self.svc.logs.clients.release()
 
     def test_log_stream_validation_auth_and_limit(self):
@@ -360,12 +364,15 @@ class Http(unittest.TestCase):
             self.assertEqual(self.call("/api/logs/stream?" + query)[0], 400)
         self.svc.api_key = "secret"
         self.assertEqual(self.call("/api/logs/stream")[0], 401)
-        for _ in range(8):
-            self.assertTrue(self.svc.logs.clients.acquire(blocking=False))
+        acquired = 0
+        while self.svc.logs.clients.acquire(blocking=False):
+            acquired += 1
+            self.assertLessEqual(acquired, 1000)
         try:
+            self.assertGreaterEqual(acquired, MAX_LOG_CLIENTS)
             self.assertEqual(self.call("/api/logs/stream", headers={"Authorization": "Bearer secret"})[0], 503)
         finally:
-            for _ in range(8):
+            for _ in range(acquired):
                 self.svc.logs.clients.release()
         req = urllib.request.Request(self.base + "/api/logs/stream", headers={"Authorization": "Bearer secret"})
         with urllib.request.urlopen(req, timeout=3) as r:

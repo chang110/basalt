@@ -4,12 +4,15 @@ import threading
 import time
 
 
+MAX_CLIENTS = 64
+
+
 class UIState:
     def __init__(self, router):
         self.router = router
         self.cv = threading.Condition()
         self.stop = threading.Event()
-        self.clients = threading.BoundedSemaphore(8)
+        self.clients = threading.BoundedSemaphore(MAX_CLIENTS)
         self.version = 0
         self.frame = None
         self.edit_frame = None                          # the same for a client that may edit the config: with config_restart
@@ -73,7 +76,7 @@ class UIState:
 def stream_state(handler, state, edits: bool = False):
     """`edits`: this client may change the config file, and hears that it waits for a restart."""
     if not state.clients.acquire(blocking=False):
-        handler._json(503, {"error": {"message": "Too many UI streams (maximum 8)"}})
+        handler._json(503, {"error": {"message": f"Too many UI streams (maximum {MAX_CLIENTS})"}})
         return
     got_timeout = False
     try:
