@@ -37,6 +37,16 @@ class Routing(Base):
         self.assertIn("answer of A", body)
         self.assertEqual(self.order(), [("start", "A")])
 
+    def test_auto_reaches_a_model_loaded_outside_the_queue(self):
+        # the page's Load button loads a model without a turn; auto must reach it, not the first configured
+        self.engines["B"].restart()
+        self.router.mark_loaded(self.svcs["B"])
+        del self.events[:]
+        status, body = self.chat("auto")
+        self.assertEqual(status, 200, body)
+        self.assertIn("answer of B", body)
+        self.assertEqual(self.order(), [])                    # B answers; nothing swaps
+
     def test_auto_is_listed_with_the_facts_of_the_model_it_reaches(self):
         data = {m["id"]: m for m in self.get("/v1/models")[1]["data"]}
         self.assertEqual(set(data), {"A", "B", "auto"})
