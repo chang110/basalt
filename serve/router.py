@@ -224,9 +224,7 @@ class Router(RouterQueue, RouterStatus):
         if name is None:
             return self.front if self.one_name else None
         if name == AUTO:
-            with self.cv:
-                target = self.queue[0].svc if self.queue else self.swap["svc"] if self.swap else self.current
-            return target if target is not None else self.front
+            return self.auto_target()
         if self.registry is not None:
             return self.registry.service_for(name)
         if isinstance(name, str):
