@@ -625,6 +625,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                     elif target in router.pools or target.loading:                 # a load in progress: wait for it like any request
                         self._take_turn()
                         router.load(target)
+                        router.mark_loaded(target)
                         result = "loaded"
                     else:
                         self._take_turn()                # another model's turn: this load waits for it
@@ -638,6 +639,7 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                             target.last_request_at = time.time()
                         finally:
                             target.fifo.release()
+                        router.mark_loaded(target)
                         result = "loaded"
                     build = router.build()
                     self._json(200, {"status": result, **target.v1_status(), "engine": build["version"] if build else None})
