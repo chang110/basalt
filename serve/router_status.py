@@ -39,6 +39,12 @@ class RouterStatus:
             target = None
         return self.models() + ([{**self._row(target), "id": AUTO}] if target is not None else [])
 
+    def auto_target(self):
+        """The model the reserved name `auto` reaches: the queue head's, else the swap's or the loaded one."""
+        with self.cv:
+            target = self.queue[0].svc if self.queue else self.swap["svc"] if self.swap else self.current
+        return target if target is not None else self.front
+
     def slot_rows(self, svc):
         if svc not in self.pools:
             return svc.slot_table()[0] if svc.loaded() else []

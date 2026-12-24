@@ -262,9 +262,7 @@ class Router(RouterStatus):
         if name is None:
             return self.front if self.one_name else None
         if name == AUTO:
-            with self.cv:
-                target = self.queue[0].svc if self.queue else self.swap["svc"] if self.swap else self.current
-            return target if target is not None else self.front
+            return self.auto_target()
         if isinstance(name, str):
             for svc in [*self.services, *self.adapted]:
                 if name in svc.served_names():
