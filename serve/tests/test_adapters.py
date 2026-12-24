@@ -144,7 +144,8 @@ class Requests(unittest.TestCase):
 
     def test_models_lists_the_parent(self):
         rows = self.ask("GET", "/v1/models")[1]["data"]
-        self.assertEqual([(m["id"], m.get("parent")) for m in rows], [("Qwen4", None), ("Qwen4 pi", "Qwen4")])
+        self.assertEqual([(m["id"], m.get("parent")) for m in rows],
+                         [("Qwen4", None), ("Qwen4 pi", "Qwen4"), ("auto", None)])
         self.assertEqual(self.ask("GET", "/v1/models/Qwen4%20pi")[1]["parent"], "Qwen4")
 
     def test_a_wrong_name_is_a_404_beside_adapters(self):
