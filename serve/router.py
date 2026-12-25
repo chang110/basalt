@@ -261,13 +261,11 @@ class Router(RouterStatus):
         the only one configured; with several it names nothing and is a 404. `auto`: the model the queue turns to."""
         if name is None:
             return self.front if self.one_name else None
-        if name == AUTO:
-            return self.auto_target()
         if isinstance(name, str):
             for svc in [*self.services, *self.adapted]:
                 if name in svc.served_names():
                     return svc
-        return None
+        return self.auto_target() if name == AUTO else None
 
     def shown(self):
         """The status routes show a swap target, an externally held model, the current model, or the first."""
