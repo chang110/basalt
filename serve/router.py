@@ -46,6 +46,7 @@ from serve.startup import READY, REGISTER_WAIT_S, STARTING
 from serve.util.console import tagged
 
 from serve.router_queue import (FAILED, GRANTED, LEFT, POOL_PREFIX_LIMIT, WAITING,
+                                RouterQueue, Turn)
 from serve.router_queue import POOL_PREFIX_CHARS, POOL_SESSION_LIMIT, load_failure, prefix_length  # noqa: F401
 PARK_BUSY_WAIT_S = 3.0      # a model's last request may still be closing its books when its turn ends
 GUARD_BEAT_S = 2.0          # how often the RAM floor is checked while models are parked
