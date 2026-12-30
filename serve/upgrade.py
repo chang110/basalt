@@ -415,7 +415,7 @@ def restart_command() -> tuple[str, list[str]] | None:
     return (program, [program] + argv[1:]) if program else None
 
 
-def attach(shared, root, mock=False) -> None:
+def attach(shared, root, engine_bin=None, mock=False) -> None:
     """The console's upgrade manager on shared.upgrade: the GitHub release, its download and the swap in place."""
     shared.upgrade = Manager(root, engine_bin=None if mock else engine_bin)
 
