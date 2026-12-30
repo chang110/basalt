@@ -12,7 +12,6 @@ context are rejected with a 400, never truncated.
 """
 from __future__ import annotations
 
-import copy
 import faulthandler
 import json
 import os
@@ -34,8 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # also runnable as a script
 from serve import ROOT, model_catalog, service, upgrade  # noqa: E402
 from serve.config import (build_parser, check_engine_flags,  # noqa: E402
-                          config_dir, engine_build_of, engine_flags_of, grammar_words, model_line, model_settings, more_samplers_on,
-                          read_config, settings_view,
+                          engine_build_of, engine_flags_of, grammar_words, model_line, model_settings, more_samplers_on, settings_view,
                           sampling_defaults_from_config, sampling_items, shared_line, slots_text,
                           start_items, with_spec)
 from serve.engine import process as engine_process  # noqa: E402
@@ -552,18 +550,16 @@ def warn_without_conversation_cache(replicas: list[Service]) -> None:
 
 
 def check_models(services: list[Service], pools: dict[Service, list[Service]] | None = None) -> None:
-    """Refuse aliases that answer for two entries, the reserved name `auto`, and one conversation folder shared by two:
-    each model's chats keep their own budget. The model file's name is a request route too (docs/configuration/models.md), not an identity:
-    several profiles of one file each have their own alias, so only the alias is checked here. ModelError names the
-    last of the models given, the one that clashes with those before it."""
+    """Refuse aliases that answer for two entries or for the reserved name `auto`, and one conversation folder shared
+    by two: each model's chats keep their own budget. Only the alias is checked (the file's name is a route, not an
+    identity); ModelError names the last of the models given, the one that clashes with those before it."""
     pools = pools or {}
     seen: dict[str, Service] = {}
     folders: dict[str, str] = {}
     for svc in services:
-        if svc.model == AUTO:
-            raise ModelError(f"--config: {svc.model!r} is reserved for the loaded model; give this one its own alias")
-        if seen.setdefault(svc.model, svc) is not svc:
-            raise ModelError(f"--config: {svc.model!r} names two models: give each its own alias")
+        if svc.model == AUTO or seen.setdefault(svc.model, svc) is not svc:
+            why = "is reserved for the loaded model" if svc.model == AUTO else "names two models"
+            raise ModelError(f"--config: {svc.model!r} {why}: give each its own alias")
         for replica in pools.get(svc, [svc]):
             args = getattr(replica.engine, "spawn", (None, []))[1]
             where = flag_value(args, "--conversation-cache-dir")
@@ -692,13 +688,8 @@ def main() -> int:
     shared.image_sources = image_sources
     shared.settings_view = settings_view(a.config, sys.argv[1:])
     shared.build = engine_build_of(engine_bin) if engine_bin else None   # the console shows it before any model loads
-    # the console updates this install from a GitHub release: check, download and swap live in serve/upgrade.py
-    restart_into = False
-    shared.upgrade = upgrade.Manager(ROOT, engine_bin=None if a.mock_engine else engine_bin)
-    if a.config:
-        shared.config_entries = copy.deepcopy(read_config(a.config)["models"])
-        shared.config_dir = str(config_dir(a.config))
-    shared.model_dir = model_catalog.load_dir(shared)
+    model_catalog.attach(shared, a.config)              # the models page's start: --config entries and pack folder
+    upgrade.attach(shared, ROOT, a.mock_engine)         # the console updates this install from a GitHub release
     used_argv = settings[0][1]
     if any(x == "--api-key" and i + 1 < len(used_argv) and not used_argv[i + 1].strip() or x.strip() == "--api-key="
            for i, x in enumerate(used_argv)):
@@ -974,10 +965,7 @@ def main() -> int:
                 time.sleep(2)
                 rc = 1
                 raise KeyboardInterrupt
-            if shared.upgrade.restart_requested():      # the release is in place: end cleanly, then run it
-                rc = 0
-                restart_into = True
-                raise KeyboardInterrupt
+            if upgrade.restart_wanted(shared): raise KeyboardInterrupt    # the release is in place: end cleanly, then run it
     except KeyboardInterrupt:
         stopped.set()
         if not rc:
@@ -999,8 +987,7 @@ def main() -> int:
         if lifeline.reap():
             print("[server] an engine was still running and was ended", file=sys.stderr, flush=True)
         print("[server] stopped", flush=True)
-    if restart_into:
-        upgrade.exec_self()                        # the same command, over the new files
+    upgrade.finish(shared, rc)
     return rc
 
 

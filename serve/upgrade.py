@@ -415,6 +415,23 @@ def restart_command() -> tuple[str, list[str]] | None:
     return (program, [program] + argv[1:]) if program else None
 
 
+def attach(shared, root, mock=False) -> None:
+    """The console's upgrade manager on shared.upgrade: the GitHub release, its download and the swap in place."""
+    shared.upgrade = Manager(root, engine_bin=None if mock else engine_bin)
+
+
+def restart_wanted(shared) -> bool:
+    """Whether the console asked to restart into the release it just put in place."""
+    manager = getattr(shared, "upgrade", None)
+    return manager is not None and manager.restart_requested()
+
+
+def finish(shared, rc: int) -> None:
+    """Run the release just put in place, if the server is leaving because of it: called at the end of main()."""
+    if rc == 0 and restart_wanted(shared):
+        exec_self()                            # the same command, over the new files
+
+
 def exec_self() -> None:
     """Replace this process with the same server command: after a swap, the new files are what runs next."""
     command = restart_command()
